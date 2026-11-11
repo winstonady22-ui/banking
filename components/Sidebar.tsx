@@ -2,9 +2,9 @@
 import  Link  from 'next/link'
 import Image from 'next/image'
 import { sidebarLinks } from '..'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/actions/utils2'
 import { usePathname } from 'next/navigation'
-import { text } from 'stream/consumers'
+import Footer from './Footer'
 
 const Sidebar = ({ user }: SiderbarProps) => {
 const pathname = usePathname();
@@ -58,11 +58,7 @@ const pathname = usePathname();
           )
         })}
       </nav>
-
-      <div className="mt-auto flex flex-col gap-4">
-        <div>USER</div>
-        <div>FOOTER</div>
-      </div>
+      <Footer user={user} type="desktop" />
     </section>
   )
 }

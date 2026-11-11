@@ -1,4 +1,4 @@
-import { formatAmount } from '@/lib/utils'
+import { formatAmount } from '@/lib/actions/utils2'
 import Link from 'next/link'
 import React from 'react'
 import Image from 'next/image'

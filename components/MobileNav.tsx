@@ -14,7 +14,8 @@ import Image from 'next/image'
 import Link from 'next/dist/client/link'
 import { usePathname } from 'next/dist/client/components/navigation'
 import { sidebarLinks } from '..'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/actions/utils2'
+import Footer from './Footer'
 
 const MobileNav = ({ user }:MobileNavProps) => {
     const pathname = usePathname();
@@ -80,10 +81,7 @@ const MobileNav = ({ user }:MobileNavProps) => {
         })}
 
         </nav>
-        <div className="mt-auto flex flex-col gap-4 pb-4">
-          <div>USER</div>
-          <div>FOOTER</div>
-        </div>
+       <Footer user={user} type="mobile"/>
         
       </SheetContent>
     </Sheet>

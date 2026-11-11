@@ -8,14 +8,15 @@ declare type SearchParamProps = {
 // ========================================
 
 declare type SignUpParams = {
-  firstName: string;
-  lastName: string;
-  address1: string;
-  city: string;
-  state: string;
-  postalCode: string;
-  dateOfBirth: string;
-  ssn: string;
+  firstName?: string;
+  lastName?: string;
+  address1?: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+  dob?: string;
+  dateOfBirth?: string;
+  ssn?: string;
   email: string;
   password: string;
 };
@@ -23,6 +24,11 @@ declare type SignUpParams = {
 declare type LoginUser = {
   email: string;
   password: string;
+};
+
+declare type FooterUser = {
+  name: string;
+  email: string;
 };
 
 declare type User = {
@@ -39,6 +45,7 @@ declare type User = {
   postalCode: string;
   dateOfBirth: string;
   ssn: string;
+  name: string;
 };
 
 declare type NewUserParams = {
@@ -156,7 +163,7 @@ declare interface HeaderBoxProps {
 }
 
 declare interface MobileNavProps {
-  user: Pick<User, "firstName" | "lastName">;
+  user: FooterUser;
 }
 
 declare interface PageHeaderProps {
@@ -209,17 +216,22 @@ declare interface TotlaBalanceBoxProps {
 }
 
 declare interface FooterProps {
-  user: User;
+  user: FooterUser;
+  type?: "desktop" | "mobile";
 }
 
 declare interface RightSidebarProps {
-  user: User;
+  user: {
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
   transactions: Transaction[];
   banks: Bank[] & Account[];
 }
 
 declare interface SiderbarProps {
-  user: Pick<User, "firstName" | "lastName">;
+ user: FooterUser;
 }
 
 declare interface RecentTransactionsProps {

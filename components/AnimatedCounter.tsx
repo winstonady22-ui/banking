@@ -8,7 +8,8 @@ const AnimatedCounter = ({ amount }: { amount: number }) => {
         <CountUp
         duration={2.75}
         decimals={2}
-        decimal=","
+        decimal="."
+        separator=","
         prefix="$"
         end={amount} />
     </div>
