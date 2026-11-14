@@ -8,15 +8,14 @@ declare type SearchParamProps = {
 // ========================================
 
 declare type SignUpParams = {
-  firstName?: string;
-  lastName?: string;
-  address1?: string;
-  city?: string;
-  state?: string;
-  postalCode?: string;
-  dob?: string;
-  dateOfBirth?: string;
-  ssn?: string;
+  firstName: string;
+  lastName: string;
+  address1: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  dob: string;
+  ssn: string;
   email: string;
   password: string;
 };
@@ -47,6 +46,8 @@ declare type User = {
   ssn: string;
   name: string;
 };
+
+declare type PlaidUser = Pick<User, "$id" | "firstName" | "lastName" | "name" | "dwollaCustomerId">;
 
 declare type NewUserParams = {
   userId: string;
@@ -180,7 +181,7 @@ declare interface PaginationProps {
 }
 
 declare interface PlaidLinkProps {
-  user: User;
+  user: PlaidUser;
   variant?: "primary" | "ghost";
   dwollaCustomerId?: string;
 }
@@ -315,7 +316,7 @@ declare interface getUserInfoProps {
 
 declare interface exchangePublicTokenProps {
   publicToken: string;
-  user: User;
+  user: PlaidUser;
 }
 
 declare interface createBankAccountProps {

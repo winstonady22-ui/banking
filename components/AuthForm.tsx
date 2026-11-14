@@ -15,10 +15,11 @@ import { authFormSchema } from "@/lib/utils"
 // import SignIn from '@/app/(auth)/sign-in/page'
 import { useRouter } from "next/navigation"
 import { Signin, Signup } from "@/lib/actions/user.actions"
+import PlaidLink from "./PlaidLink"
 
 //THE AUTH FORM
 const AuthForm = ({ type }: { type: string }) => {
-  const [user, setUser] = useState<unknown>(null)
+  const [user, setUser] = useState<PlaidUser | null>(null)
   const [isLoading, setisLoading] = useState(false)
   const [submitMessage, setSubmitMessage] = useState("")
   const router = useRouter()
@@ -54,14 +55,26 @@ const AuthForm = ({ type }: { type: string }) => {
     try {
       // Sign up with appwright and create a plaid token
       if (type === "sign-up") {
-        const result = await Signup(data)
+        const userData = {
+          firstName: data.firstName!,
+          lastName: data.lastName!,
+          address1: data.address1!,
+          city: data.city!,
+          state: data.state!,
+          postalCode: data.postalCode!,
+          dob: data.dob!,
+          ssn: data.ssn!,
+          email: data.email,
+          password: data.password,
+        }
 
-        if (result?.success) {
+        const result = await Signup(userData)
+
+        if (result.success) {
           setUser(result.user)
+          setSubmitMessage(result.message)
         } else {
-          setSubmitMessage(
-            result?.message || "Signup failed. Please try again."
-          )
+          setSubmitMessage(result.message)
         }
       }
 
@@ -114,13 +127,12 @@ const AuthForm = ({ type }: { type: string }) => {
       </header>
       {user ? (
         <div className="flex flex-col gap-4">
-          <p className="text-14 font-normal text-gray-600">
-            Your account is ready. Link your bank account to securely view your
-            balances and transactions.
+          <p role="status" aria-live="polite" className="text-sm font-medium text-green-600">
+            {submitMessage}
           </p>
+          <PlaidLink user={user} variant="primary" />
         </div>
       ) : (
-        //THIS IS THE FORM
         <>
           <form
             onSubmit={form.handleSubmit(onSubmit, (errors) => {
