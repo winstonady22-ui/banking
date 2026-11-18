@@ -1,6 +1,6 @@
 "use client"
 import Link from "next/link"
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import Image from "next/image"
 
 import { useForm } from "react-hook-form"
@@ -45,6 +45,17 @@ const AuthForm = ({ type }: { type: string }) => {
       password: "",
     },
   })
+  const { setValue } = form
+
+  useEffect(() => {
+    if (type !== "sign-in") return
+
+    const savedEmail = window.sessionStorage.getItem("signup-email")
+    if (!savedEmail) return
+
+    setValue("email", savedEmail)
+    window.sessionStorage.removeItem("signup-email")
+  }, [setValue, type])
 
   //Defining submit handler. THIS IS WHERE I CATCH ERRORS.
   const onSubmit = async (data: z.infer<typeof formSchema>) => {
@@ -71,6 +82,7 @@ const AuthForm = ({ type }: { type: string }) => {
         const result = await Signup(userData)
 
         if (result.success) {
+          window.sessionStorage.setItem("signup-email", data.email)
           setUser(result.user)
           setSubmitMessage(result.message)
         } else {

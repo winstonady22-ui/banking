@@ -14,8 +14,13 @@ export default async function RootLayout({
   const loggedIn = await getLoggedInUser();
 
   if(!loggedIn) redirect("/sign-in");
+  const name =
+    [loggedIn.firstName, loggedIn.lastName].filter(Boolean).join(" ") ||
+    loggedIn.name ||
+    loggedIn.email?.split("@")[0] ||
+    "User";
   const footerUser = {
-    name: loggedIn?.name ?? "Guest",
+    name,
     email: loggedIn?.email ?? "",
   };
 

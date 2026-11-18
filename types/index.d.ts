@@ -47,7 +47,7 @@ declare type User = {
   name: string;
 };
 
-declare type PlaidUser = Pick<User, "$id" | "firstName" | "lastName" | "name" | "dwollaCustomerId">;
+declare type PlaidUser = Pick<User, "$id" | "name" | "dwollaCustomerId">;
 
 declare type NewUserParams = {
   userId: string;
@@ -96,7 +96,7 @@ declare type Bank = {
   accessToken: string;
   fundingSourceUrl: string;
   userId: string;
-  sharableId: string;
+  sharaebleId: string;
 };
 
 declare type AccountTypes =
@@ -227,8 +227,7 @@ declare interface RightSidebarProps {
     lastName: string;
     email: string;
   };
-  transactions: Transaction[];
-  banks: Bank[] & Account[];
+  banks: Account[];
 }
 
 declare interface SiderbarProps {
