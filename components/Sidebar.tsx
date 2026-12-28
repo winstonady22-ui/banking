@@ -5,8 +5,9 @@ import { sidebarLinks } from '..'
 import { cn } from '@/lib/actions/utils2'
 import { usePathname } from 'next/navigation'
 import Footer from './Footer'
+import PlaidLink from './PlaidLink'
 
-const Sidebar = ({ user }: SiderbarProps) => {
+const Sidebar = ({ user, plaidUser }: SiderbarProps) => {
 const pathname = usePathname();
 
   return (
@@ -19,7 +20,7 @@ const pathname = usePathname();
         flex items-center gap-2'
         >
           <Image
-          src="icons/logo.svg"
+          src="/icons/logo.svg"
           width={30}
           height={30}
           alt="Horizon Banking System Logo"
@@ -57,6 +58,7 @@ const pathname = usePathname();
             </Link>
           )
         })}
+        <PlaidLink user={plaidUser} variant="ghost" />
       </nav>
       <Footer user={user} type="desktop" />
     </section>

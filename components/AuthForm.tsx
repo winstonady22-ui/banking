@@ -212,7 +212,7 @@ const AuthForm = ({ type }: { type: string }) => {
                     control={form.control}
                     name="postalCode"
                     label="Postal Code"
-                    placeholder="Example : XXXXXX"
+                    placeholder="Example: 10001 or 10001-1234"
                     type="text"
                   />
                 </div>

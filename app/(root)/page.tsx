@@ -2,23 +2,28 @@ import HeaderBox from "@/components/HeaderBox";
 import TotalBalanceBox from "@/components/TotalBalanceBox";
 import RightSidebar from "@/components/RightSidebar";
 import { getLoggedInUser } from "@/lib/actions/user.actions";
-import { redirect } from "next/navigation";
-import { getAccounts } from "@/lib/bank.actions";
+import { getAccount, getAccounts } from "@/lib/bank.actions";
+import RecentTransactions from "@/components/RecentTransactions";
 
-const Home = async () => {
+
+const Home = async ({ searchParams }: SearchParamProps) => {
+  const { id, page } = await searchParams;
+  const pageParam = Array.isArray(page) ? page[0] : page;
+  const parsedPage = Number(pageParam);
+  const currentPage =
+    Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const loggedIn = await getLoggedInUser();
-  if (!loggedIn) redirect("/sign-in");
+  if (!loggedIn) return;
 
   const accounts = await getAccounts({ userId: loggedIn.userId });
-  const accountData: Account[] = accounts?.data ?? [];
+  const accountsData = accounts?.data ?? [];
 
-  const firstName =
-    loggedIn.firstName ||
-    loggedIn.name?.split(" ")[0] ||
-    loggedIn.email?.split("@")[0] ||
-    "User";
-  const lastName =
-    loggedIn.lastName || loggedIn.name?.split(" ").slice(1).join(" ") || "";
+  const appwriteItemId =
+    (Array.isArray(id) ? id[0] : id) || accountsData[0]?.appwriteItemId;
+
+  const account = appwriteItemId
+    ? await getAccount({ appwriteItemId })
+    : null;
 
   return (
     <section className="home">
@@ -27,33 +32,44 @@ const Home = async () => {
           <HeaderBox
             type="greeting"
             title="Welcome"
-            user={firstName}
+            user={
+              loggedIn?.firstName ||
+              loggedIn?.firstName?.split(" ")[0] ||
+              loggedIn?.email?.split("@")[0] ||
+              "User"
+            }
             subtext="Access and manage your account and transactions efficiently."
           />
 
           <TotalBalanceBox
-            accounts={accountData}
-            totalBanks={accounts?.totalBanks ?? accountData.length}
-            totalCurrentBalance={accounts?.totalCurrentBalance ?? 0}
+            accounts={accountsData}
+            totalBanks={accounts?.totalBanks}
+            totalCurrentBalance={accounts?.totalCurrentBalance}
           />
         </header>
 
-        {accountData.length === 0 ? (
-          <p className="mt-6 text-gray-600">
-            No bank accounts connected yet.
-          </p>
-        ) : (
-          <h2 className="mt-6 text-lg font-semibold">Recent Transactions</h2>
-        )}
+        <RecentTransactions
+        accounts={accountsData}
+        transactions={account?.transactions ?? []}
+        appwriteItemId={appwriteItemId}
+        plaidUser={{
+          $id: loggedIn.userId,
+          name: loggedIn.name,
+          dwollaCustomerId: loggedIn.dwollaCustomerId,
+        }}
+        page={currentPage}
+        />
       </div>
 
       <RightSidebar
-        user={{
-          firstName,
-          lastName,
-          email: loggedIn.email ?? "",
+        user={loggedIn}
+        plaidUser={{
+          $id: loggedIn.userId,
+          name: loggedIn.name,
+          dwollaCustomerId: loggedIn.dwollaCustomerId,
         }}
-        banks={accountData}
+        banks={accountsData?.slice(0, 2)}
+        transactions={account?.transactions ?? []}
       />
     </section>
   );

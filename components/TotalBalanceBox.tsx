@@ -10,7 +10,7 @@ const TotalBalanceBox = ({ accounts = [], totalBanks, totalCurrentBalance }: Tot
 
         <div className='flex flex-col gap-2'>
             <h2 className='header-2'>
-                 Banks Accounts : {totalBanks}
+                 Connected banks: {totalBanks}
             </h2>
 
             <div className='flex flex-col gap-1'>

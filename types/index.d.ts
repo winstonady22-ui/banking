@@ -1,8 +1,10 @@
 /* eslint-disable no-unused-vars */
 
 declare type SearchParamProps = {
-  params: { [key: string]: string };
-  searchParams: { [key: string]: string | string[] | undefined };
+  params: Promise<{ [key: string]: string }>;
+  searchParams: Promise<{
+    [key: string]: string | string[] | undefined;
+  }>;
 };
 
 // ========================================
@@ -26,7 +28,7 @@ declare type LoginUser = {
 };
 
 declare type FooterUser = {
-  name: string;
+  firstName: string;
   email: string;
 };
 
@@ -63,6 +65,7 @@ declare type Account = {
   officialName: string;
   mask: string;
   institutionId: string;
+  institutionName?: string;
   name: string;
   type: string;
   subtype: string;
@@ -91,7 +94,7 @@ declare type Transaction = {
 
 declare type Bank = {
   $id: string;
-  accountId: string;
+  accountid: string;
   bankId: string;
   accessToken: string;
   fundingSourceUrl: string;
@@ -120,8 +123,8 @@ declare type Receiver = {
 };
 
 declare type TransferParams = {
-  sourceFundingSourceUrl: string;
-  destinationFundingSourceUrl: string;
+  senderBankDocumentId: string;
+  receiverAccountId: string;
   amount: string;
 };
 
@@ -183,6 +186,7 @@ declare interface PaginationProps {
 declare interface PlaidLinkProps {
   user: PlaidUser;
   variant?: "primary" | "ghost";
+  bankDocumentId?: string;
   dwollaCustomerId?: string;
 }
 
@@ -201,13 +205,15 @@ declare interface AuthFormProps {
 
 declare interface BankDropdownProps {
   accounts: Account[];
-  setValue?: UseFormSetValue<any>;
+  value: string;
+  onChange: (value: string) => void;
   otherStyles?: string;
 }
 
 declare interface BankTabItemProps {
   account: Account;
   appwriteItemId?: string;
+  type?: "full" | "card";
 }
 
 declare interface TotlaBalanceBoxProps {
@@ -227,17 +233,21 @@ declare interface RightSidebarProps {
     lastName: string;
     email: string;
   };
+  plaidUser: PlaidUser;
   banks: Account[];
+  transactions: Transaction[];
 }
 
 declare interface SiderbarProps {
  user: FooterUser;
+ plaidUser: PlaidUser;
 }
 
 declare interface RecentTransactionsProps {
   accounts: Account[];
   transactions: Transaction[];
   appwriteItemId: string;
+  plaidUser: PlaidUser;
   page: number;
 }
 

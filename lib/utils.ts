@@ -195,6 +195,14 @@ export const getTransactionStatus = (date: Date) => {
   return date > twoDaysAgo ? "Processing" : "Success";
 };
 
+export const usPostalCodeSchema = z
+  .string()
+  .trim()
+  .regex(
+    /^\d{5}(?:-\d{4})?$/,
+    "Enter a valid U.S. ZIP code, such as 10001 or 10001-1234."
+  );
+
 export const authFormSchema = (type: string) =>
   z.object({
     firstName:
@@ -240,11 +248,7 @@ export const authFormSchema = (type: string) =>
     postalCode:
       type === "sign-in"
         ? z.string().optional()
-        : z
-            .string()
-            .trim()
-            .min(1, "Enter your postal code.")
-            .max(12, "Postal code must be 12 characters or fewer."),
+        : usPostalCodeSchema,
     dob:
       type === "sign-in"
         ? z.string().optional()

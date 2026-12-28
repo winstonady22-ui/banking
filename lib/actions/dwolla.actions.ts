@@ -1,6 +1,13 @@
 "use server";
 
 import { Client } from "dwolla-v2";
+import { Query } from "node-appwrite";
+import { createAdminClient, createSessionClient } from "./appwrite";
+
+const DATABASE_ID = process.env.APPWRITE_DATABASE_ID;
+const BANK_COLLECTION_ID = process.env.APPWRITE_BANK_COLLECTION_ID;
+
+class TransferValidationError extends Error {}
 
 const getEnvironment = (): "production" | "sandbox" => {
   const environment = process.env.DWOLLA_ENV as string;
@@ -58,36 +65,109 @@ export const createDwollaCustomer = async (
     return await dwollaClient
       .post("customers", newCustomer)
       .then((res) => res.headers.get("location"));
-  } catch (err:any) {
-    console.error("Creating a Dwolla Customer Account Failed: ", JSON.stringify(err.body?._embedded?.errors, null, 2) || err);
+  } catch (err) {
+    console.error("Creating a Dwolla Customer Account Failed: ", err);
   }
 };
 
 export const createTransfer = async ({
-  sourceFundingSourceUrl,
-  destinationFundingSourceUrl,
+  senderBankDocumentId,
+  receiverAccountId,
   amount,
 }: TransferParams) => {
+  if (!DATABASE_ID || !BANK_COLLECTION_ID) {
+    throw new Error(
+      "Set APPWRITE_DATABASE_ID and APPWRITE_BANK_COLLECTION_ID before transferring."
+    );
+  }
+  if (
+    !/^\d+(?:\.\d{1,2})?$/.test(amount) ||
+    !Number.isSafeInteger(Number(amount) * 100) ||
+    Number(amount) <= 0
+  ) {
+    throw new Error("Enter a valid transfer amount greater than $0.");
+  }
+
   try {
+    const { account } = await createSessionClient();
+    const currentUser = await account.get();
+    const { database } = await createAdminClient();
+
+    const senderBank = await database.getDocument(
+      DATABASE_ID,
+      BANK_COLLECTION_ID,
+      senderBankDocumentId
+    );
+    if (senderBank.userId !== currentUser.$id) {
+      throw new TransferValidationError(
+        "The selected source bank does not belong to you."
+      );
+    }
+
+    const receiverBanks = await database.listDocuments(
+      DATABASE_ID,
+      BANK_COLLECTION_ID,
+      [Query.equal("accountid", [receiverAccountId])]
+    );
+    if (receiverBanks.documents.length !== 1) {
+      throw new TransferValidationError(
+        "No unique recipient bank account was found for that sharable ID."
+      );
+    }
+    const receiverBank = receiverBanks.documents[0];
+
+    if (
+      senderBank.$id === receiverBank.$id ||
+      senderBank.accountid === receiverAccountId
+    ) {
+      throw new TransferValidationError(
+        "The recipient ID belongs to the selected source account. Use a different recipient bank account."
+      );
+    }
+    if (
+      typeof senderBank.fundingSourceUrl !== "string" ||
+      typeof receiverBank.fundingSourceUrl !== "string"
+    ) {
+      throw new TransferValidationError(
+        "The selected bank account is not ready for transfers."
+      );
+    }
+
     const requestBody = {
       _links: {
         source: {
-          href: sourceFundingSourceUrl,
+          href: senderBank.fundingSourceUrl,
         },
         destination: {
-          href: destinationFundingSourceUrl,
+          href: receiverBank.fundingSourceUrl,
         },
       },
       amount: {
         currency: "USD",
-        value: amount,
+        value: Number(amount).toFixed(2),
       },
     };
-    return await dwollaClient
+    const transferUrl = await dwollaClient
       .post("transfers", requestBody)
       .then((res) => res.headers.get("location"));
+
+    if (!transferUrl) {
+      throw new Error("Dwolla did not return a transfer reference.");
+    }
+
+    return {
+      transferUrl,
+      amount: Number(amount).toFixed(2),
+      senderId: senderBank.userId,
+      senderBankId: senderBank.$id,
+      receiverId: receiverBank.userId,
+      receiverBankId: receiverBank.$id,
+    };
   } catch (err) {
-    console.error("Transfer fund failed: ", err);
+    if (!(err instanceof TransferValidationError)) {
+      console.error("Transfer fund failed: ", err);
+    }
+    throw err;
   }
 };
 

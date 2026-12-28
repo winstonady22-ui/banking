@@ -1,12 +1,17 @@
-import Link from 'next/link'
 import React from 'react'
-import Image from 'next/image'
 import BankCard from './BankCard'
+import { formatAmount } from '@/lib/actions/utils2'
+import PlaidLink from './PlaidLink'
+import { countTransactionCategories } from '@/lib/utils'
+import { Category } from './Category'
 
-const RightSidebar = ({ user, banks }: RightSidebarProps) => {
+const RightSidebar = ({ user, plaidUser, banks, transactions }: RightSidebarProps) => {
   const initial = (user.firstName || user.lastName || "U")
     .slice(0, 1)
     .toUpperCase();
+
+  const categories: CategoryCount[] = countTransactionCategories(transactions);  
+  const CategoryDisplay = Category as React.ComponentType<{ category: CategoryCount }>;
 
   return (
     <aside className='right-sidebar'>
@@ -34,18 +39,7 @@ const RightSidebar = ({ user, banks }: RightSidebarProps) => {
             <h2 className="header-2">
                 My Banks
             </h2>
-            <Link href="/" className="flex gap-2" >
-              <Image
-                src="/icons/plus.svg"
-                width={20}
-                height={20}
-                alt='plus'
-              />
-
-              <h2 className="text-14 font-semibold text-gray-600">
-                Add Bank
-              </h2>
-            </Link>
+            <PlaidLink user={plaidUser} />
           </div> 
 
 
@@ -68,14 +62,25 @@ const RightSidebar = ({ user, banks }: RightSidebarProps) => {
                     showBalance={false}
                         />
                     </div>
-
-
                 )}
-
-
             </div>
-          )}         
-        </section>   
+          )}
+
+          <div className="mt-10 flex flex-1 flex-col gap-6">
+            <h2 className="header-2">
+              Top categories
+            </h2>
+
+            <div className="space-y-5">
+            {categories.map((category, index) => (
+              <Category key={category.name}
+              category={category}
+              />
+            )) }
+            </div>
+          </div>         
+        </section>
+         
     </aside>
   )
 }

@@ -14,19 +14,24 @@ export default async function RootLayout({
   const loggedIn = await getLoggedInUser();
 
   if(!loggedIn) redirect("/sign-in");
-  const name =
-    [loggedIn.firstName, loggedIn.lastName].filter(Boolean).join(" ") ||
-    loggedIn.name ||
+  const firstName =
+    loggedIn.firstName?.trim() ||
+    loggedIn.name?.trim().split(/\s+/)[0] ||
     loggedIn.email?.split("@")[0] ||
     "User";
   const footerUser = {
-    name,
+    firstName,
     email: loggedIn?.email ?? "",
+  };
+  const plaidUser = {
+    $id: loggedIn.userId,
+    name: loggedIn.name,
+    dwollaCustomerId: loggedIn.dwollaCustomerId,
   };
 
   return (
       <main className ='flex h-screen w-full font-sans'>
-        <Sidebar user={footerUser} />
+        <Sidebar user={footerUser} plaidUser={plaidUser} />
         <div className='flex size-full flex-col'>
           <div className='root-layout'>
             <Link href="/" aria-label="Horizon home" className="flex items-center">

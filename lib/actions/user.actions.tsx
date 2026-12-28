@@ -3,8 +3,14 @@
 import { ID, Query } from "node-appwrite";
 import { createAdminClient, createAuthClient, createSessionClient } from "./appwrite";
 import { cookies } from "next/headers";
+import { unstable_rethrow } from "next/navigation";
 
-import { encryptId, extractCustomerIdFromUrl, parseStringify } from "../utils";
+import {
+  encryptId,
+  extractCustomerIdFromUrl,
+  parseStringify,
+  usPostalCodeSchema,
+} from "../utils";
 import { revalidatePath } from "next/cache";
 import { plaidClient } from "@/lib/plaid";
 import {
@@ -26,6 +32,26 @@ async function setSessionCookie(secret: string, expire: string) {
   });
 }
 
+// Getting the userId 
+
+export const getUserInfo = async ({ userId }: getUserInfoProps) => {
+
+try{
+  const  {database} = await createAdminClient();
+  const user = await database.listDocuments(
+    USER_COLLECTION_ID!,
+    DATABASE_ID!,
+    [Query.equal("userId", [userId])]
+  );
+  return parseStringify(user.documents[0]);
+  }catch(error){
+    console.log(error);
+  }
+
+}
+
+// Signin export 
+
 export const Signin = async ({ email, password }: LoginUser) => {
   let stage = "creating the Appwrite session";
 
@@ -45,9 +71,12 @@ export const Signin = async ({ email, password }: LoginUser) => {
     stage = "saving the session cookie";
     await setSessionCookie(session.secret, session.expire);
 
+    const user = await getUserInfo({ userId: session.userId });
+
     return {
       success: true,
       message: "Signed in successfully.",
+      user,
     };
   } catch (error) {
     console.error(
@@ -65,12 +94,25 @@ export const Signin = async ({ email, password }: LoginUser) => {
   }
 };
 
+// Signup export
+
 export const Signup = async ({password, ...userData}: SignUpParams) => {
   const { email,firstName, lastName } = userData;
 
   let newUserAccount;
 
   try {
+    const postalCodeResult = usPostalCodeSchema.safeParse(userData.postalCode);
+    if (!postalCodeResult.success) {
+      return {
+        success: false,
+        message:
+          postalCodeResult.error.issues[0]?.message ??
+          "Enter a valid U.S. ZIP code.",
+      };
+    }
+
+    const postalCode = postalCodeResult.data;
     const { user, database } = await createAdminClient();
     newUserAccount = await user.create(
       ID.unique(),
@@ -84,6 +126,7 @@ export const Signup = async ({password, ...userData}: SignUpParams) => {
 
     const dwollaCustomerUrl = await createDwollaCustomer({
       ...userData,
+      postalCode,
       dateOfBirth: userData.dob,
       type: "personal",
     });
@@ -138,12 +181,18 @@ export const Signup = async ({password, ...userData}: SignUpParams) => {
     };
   }
 }
+// getLoggedInUser export
 
 export async function getLoggedInUser() {
   try {
-    const { account } = await createSessionClient();
+    const sessionSecret = (await cookies()).get("appwrite-session")?.value;
+    if (!sessionSecret) return null;
+
+    const { account } = await createSessionClient(sessionSecret);
     const { database } = await createAdminClient();
     const result = await account.get();
+
+    //const user = await getUserInfo({ userId: result.$id });
 
     // Query your database user collection using the user's ID
     const user = await database.listDocuments(
@@ -157,10 +206,13 @@ export async function getLoggedInUser() {
     // Return the database document which contains your firstName, lastName, etc.
     return parseStringify(user.documents[0]);
   } catch (error) {
+    unstable_rethrow(error);
     console.error("GET LOGGED-IN USER ERROR:", error);
     return null;
   }
 }
+
+// logoutAccount export
 
 export const logoutAccount = async () => {
   const cookieStore = await cookies();
@@ -256,6 +308,7 @@ const {
   APPWRITE_BANK_COLLECTION_ID:BANK_COLLECTION_ID,
 } = process.env;
 
+// createLinkToken export
 
 export const createLinkToken = async (user: PlaidUser) => {
   try {
@@ -263,8 +316,8 @@ export const createLinkToken = async (user: PlaidUser) => {
       user: {
         client_user_id: user.$id
       },
-      client_name: user.name,
-      products: ['auth'] as Products[],
+      client_name: "Horizon",
+      products: ['auth', 'transactions'] as Products[],
       country_codes: ['US'] as CountryCode[],
       language: "en",
     };
@@ -275,6 +328,44 @@ export const createLinkToken = async (user: PlaidUser) => {
   };
 }
 
+export const createTransactionsConsentLinkToken = async ({
+  bankDocumentId,
+}: {
+  bankDocumentId: string;
+}) => {
+  const loggedIn = await getLoggedInUser();
+  if (!loggedIn?.userId) {
+    throw new Error("Sign in before updating bank permissions.");
+  }
+
+  const bank = await getBank({ documentId: bankDocumentId });
+  if (!bank?.accessToken || bank.userId !== loggedIn.userId) {
+    throw new Error("The selected bank connection was not found.");
+  }
+
+  try {
+    const response = await plaidClient.linkTokenCreate({
+      user: {
+        client_user_id: loggedIn.userId,
+      },
+      client_name: "Horizon",
+      country_codes: ["US"] as CountryCode[],
+      language: "en",
+      access_token: bank.accessToken,
+      additional_consented_products: ["transactions"] as Products[],
+    });
+
+    return parseStringify({ linkToken: response.data.link_token });
+  } catch (error) {
+    console.error(
+      "CREATE TRANSACTIONS CONSENT LINK ERROR:",
+      error instanceof Error ? error.message : "Unknown Plaid error."
+    );
+    throw error;
+  }
+};
+
+//  createBankAccount export
 
 export const createBankAccount = async ({
   
@@ -294,7 +385,7 @@ try {
     {
       userId,
       bankId,
-      accountId,
+      accountid: accountId,
       accessToken,
       fundingSourceUrl,
       sharaebleId: sharableId,
@@ -303,11 +394,14 @@ try {
  return parseStringify(bankAccount);
 }catch (error) {
  console.error('An error occurred while creating bank account:', error);
+ throw error;
 }
 
 }
 
-export const getBanks = async ({ userId }: getBanksProps) => {
+// getBanks export
+
+export const getBanks = async ({ userId }: getBanksProps): Promise<Bank[]> => {
   try{
   const  {database} = await createAdminClient();
   const banks = await database.listDocuments(
@@ -317,15 +411,43 @@ export const getBanks = async ({ userId }: getBanksProps) => {
   );
   return parseStringify(banks.documents);
   }catch(error){
-    console.log(error);
+    console.error("GET BANKS ERROR:", error);
+    throw error;
   }
 }
+
+// getBank export
+
 export const getBank = async ({ documentId }: getBankProps) => {
-  const { database } = await createAdminClient();
-  const bank = await database.getDocument(
-    DATABASE_ID!,
-    BANK_COLLECTION_ID!,
-    documentId
-  );
-  return parseStringify(bank);
-}
+  try {
+    const { database } = await createAdminClient();
+    const bank = await database.getDocument(
+      DATABASE_ID!,
+      BANK_COLLECTION_ID!,
+      documentId
+    );
+
+    return parseStringify(bank);
+  } catch (error) {
+    console.error("GET BANK ERROR:", error);
+    return null;
+  }
+};
+export const getBankByAccountId = async ({ accountId }: getBankByAccountIdProps) => {
+  try {
+    const { database } = await createAdminClient();
+    const banks = await database.listDocuments(
+      DATABASE_ID!,
+      BANK_COLLECTION_ID!,
+      [Query.equal("accountid", [accountId])]
+    );
+
+    if (banks.documents.length !== 1) {
+      return null;
+    }
+    return parseStringify(banks.documents[0]);
+  } catch (error) {
+    console.error("GET BANK ERROR:", error);
+    return null;
+  }
+};

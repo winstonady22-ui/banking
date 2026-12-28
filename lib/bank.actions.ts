@@ -1,6 +1,7 @@
 "use server";
 
-import { Query } from "node-appwrite";
+import { AppwriteException, Query } from "node-appwrite";
+import { Products } from "plaid/legacy";
 import { plaidClient } from "./plaid";
 import { createAdminClient } from "./actions/appwrite";
 import { parseStringify } from "./actions/utils2";
@@ -24,9 +25,9 @@ export const getAccounts = async ({ userId }: getAccountsProps) => {
     const banks = await getBanks({ userId });
 
     const accounts = await Promise.all(
-      banks?.map(async (bank: Bank) => {
+      banks.map(async (bank: Bank) => {
         // get each account info from plaid
-        const accountsResponse = await plaidClient.accountsGet({
+        const accountsResponse = await plaidClient.accountsBalanceGet({
           access_token: bank.accessToken,
         });
         const accountData = accountsResponse.data.accounts[0];
@@ -41,6 +42,7 @@ export const getAccounts = async ({ userId }: getAccountsProps) => {
           availableBalance: accountData.balances.available!,
           currentBalance: accountData.balances.current!,
           institutionId: institution.institution_id,
+          institutionName: institution.name,
           name: accountData.name,
           officialName: accountData.official_name,
           mask: accountData.mask!,
@@ -62,6 +64,7 @@ export const getAccounts = async ({ userId }: getAccountsProps) => {
     return parseStringify({ data: accounts, totalBanks, totalCurrentBalance });
   } catch (error) {
     console.error("An error occurred while getting the accounts:", error);
+    throw error;
   }
 };
 
@@ -75,7 +78,7 @@ export const getAccount = async ({ appwriteItemId }: getAccountProps) => {
     }
 
     // get account info from plaid
-    const accountsResponse = await plaidClient.accountsGet({
+    const accountsResponse = await plaidClient.accountsBalanceGet({
       access_token: bank.accessToken,
     });
     const accountData = accountsResponse.data.accounts[0];
@@ -156,18 +159,35 @@ export const getTransactions = async ({
   accessToken,
 }: getTransactionsProps) => {
   let hasMore = true;
-  let transactions: any = [];
+  let cursor: string | undefined;
+  const transactions: Array<{
+    id: string;
+    name: string;
+    paymentChannel: string;
+    type: string;
+    accountId: string;
+    amount: number;
+    pending: boolean;
+    category: string;
+    date: string;
+    image: string;
+  }> = [];
 
   try {
-    // Iterate through each page of new transaction updates for item
+    const itemResponse = await plaidClient.itemGet({
+      access_token: accessToken,
+    });
+
+
     while (hasMore) {
       const response = await plaidClient.transactionsSync({
         access_token: accessToken,
+        cursor,
       });
 
       const data = response.data;
 
-      transactions = response.data.added.map((transaction) => ({
+      transactions.push(...data.added.map((transaction) => ({
         id: transaction.transaction_id,
         name: transaction.name,
         paymentChannel: transaction.payment_channel,
@@ -177,15 +197,17 @@ export const getTransactions = async ({
         pending: transaction.pending,
         category: transaction.category ? transaction.category[0] : "",
         date: transaction.date,
-        image: transaction.logo_url,
-      }));
+        image: transaction.logo_url ?? "",
+      })));
 
       hasMore = data.has_more;
+      cursor = data.next_cursor;
     }
 
-    return parseStringify(transactions);
-  } catch (error) {
-    console.error("An error occurred while getting the accounts:", error);
+        return parseStringify(transactions);
+  } catch (error: any) {
+    console.error("PLAID ERROR DETAILS:", error.response?.data);
+    throw error;
   }
 };
 
@@ -232,20 +254,35 @@ export const createTransfer = async () => {
 async function getTransactionsByBankId({ bankId }: { bankId: string }) {
   const { database } = await createAdminClient();
 
-  const [sentTransactions, receivedTransactions] = await Promise.all([
-    database.listDocuments(DATABASE_ID, TRANSACTION_COLLECTION_ID, [
-      Query.equal("senderBankId", bankId),
-    ]),
-    database.listDocuments(DATABASE_ID, TRANSACTION_COLLECTION_ID, [
-      Query.equal("receiverBankId", bankId),
-    ]),
-  ]);
+  try {
+    const [sentTransactions, receivedTransactions] = await Promise.all([
+      database.listDocuments(DATABASE_ID, TRANSACTION_COLLECTION_ID, [
+        Query.equal("senderBankId", bankId),
+      ]),
+      database.listDocuments(DATABASE_ID, TRANSACTION_COLLECTION_ID, [
+        Query.equal("receiverBankId", bankId),
+      ]),
+    ]);
 
-  return parseStringify({
-    total: sentTransactions.total + receivedTransactions.total,
-    documents: [
-      ...sentTransactions.documents,
-      ...receivedTransactions.documents,
-    ],
-  });
+    return parseStringify({
+      total: sentTransactions.total + receivedTransactions.total,
+      documents: [
+        ...sentTransactions.documents,
+        ...receivedTransactions.documents,
+      ],
+    });
+  } catch (error) {
+    const missingBankIdAttribute =
+      error instanceof AppwriteException &&
+      /Attribute not found in schema: (senderBankId|receiverBankId)/.test(
+        error.message
+      );
+
+    if (!missingBankIdAttribute) throw error;
+
+    console.warn(
+      "Skipping Appwrite transfer history: add senderBankId and receiverBankId string attributes to the transaction collection to enable it."
+    );
+    return parseStringify({ total: 0, documents: [] });
+  }
 }

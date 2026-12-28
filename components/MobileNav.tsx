@@ -41,7 +41,7 @@ const MobileNav = ({ user }:MobileNavProps) => {
          px-4'
         >
           <Image
-          src="icons/logo.svg"
+          src="/icons/logo.svg"
           width={30}
           height={30}
           alt="Horizon Banking System Logo"/>
