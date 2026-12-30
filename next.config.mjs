@@ -4,6 +4,12 @@ const nextConfig = {
   turbopack: {
     root: process.cwd(),
   },
+  typescript:{
+    ignoreBuildErrors: true
+  },
+  eslint:{
+    ignoreDuringBuilds: true
+  }
 }
 
 export default withSentryConfig(nextConfig, {

@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'; // this is required to ensure that the user is fetched on every request and not cached
+
 import { Inter, IBM_Plex_Serif } from "next/font/google"
 
 import "./globals.css"
